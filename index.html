@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bois & Budget</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#2f5d46">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Bois & Budget">
+<style>
+:root{--bg:#f1f3ef;--card:#fff;--ink:#1d2b24;--mute:#66736b;--line:#dde3dc;--acc:#2f5d46;--accink:#fff;--warm:#b9792a;--neg:#b23a2e;--pos:#2f7d4f;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121815;--card:#1b2420;--ink:#e8eee9;--mute:#93a299;--line:#2c3832;--acc:#6fb58f;--accink:#0e1712;--warm:#e0a24f;--neg:#e5766a;--pos:#6fc48f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121815;--card:#1b2420;--ink:#e8eee9;--mute:#93a299;--line:#2c3832;--acc:#6fb58f;--accink:#0e1712;--warm:#e0a24f;--neg:#e5766a;--pos:#6fc48f;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:16px 16px 40px}
+h1{font-size:22px;margin:4px 0 14px}
+.tabs{display:flex;background:var(--line);border-radius:12px;padding:3px;margin-bottom:16px}
+.tabs button{flex:1;border:0;background:none;color:var(--mute);font:inherit;font-weight:600;padding:9px 0;border-radius:10px}
+.tabs button[aria-selected="true"]{background:var(--card);color:var(--ink)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.big{font-size:30px;font-weight:700;line-height:1.1}
+.sub{color:var(--mute);font-size:13px}
+.wide{grid-column:1/-1}
+form{display:grid;gap:10px}
+label{font-size:13px;color:var(--mute);display:grid;gap:4px}
+input,select{-webkit-user-select:text;user-select:text;font-size:16px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;min-width:0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.primary{border:0;background:var(--acc);color:var(--accink);font:inherit;font-weight:700;padding:12px;border-radius:12px}
+.msg{color:var(--neg);font-size:14px;min-height:20px}
+h2{font-size:15px;margin:18px 0 8px;color:var(--mute);font-weight:600}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.item b{display:block}
+.del{border:0;background:none;color:var(--mute);font-size:20px;padding:4px 8px}
+.pos{color:var(--pos)}.neg{color:var(--neg)}
+.month{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.month button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font-size:18px;padding:6px 14px}
+.empty{color:var(--mute);padding:10px 0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>Bois & Budget</h1>
+<div class="tabs" role="tablist">
+<button role="tab" id="t-bois" aria-selected="true">Bois</button>
+<button role="tab" id="t-budget" aria-selected="false">Budget</button>
+</div>
+<section id="bois"></section>
+<section id="budget" hidden></section>
+</main>
+<script>
+var CORDE=3.62, KEY="boisbudget.v1", S={wood:[],money:[]}, tab="bois", month=new Date().toISOString().slice(0,7);
+try{var raw=localStorage.getItem(KEY); if(raw){S=JSON.parse(raw)}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function today(){return new Date().toISOString().slice(0,10)}
+function nf(n,d){return Number(n).toLocaleString("fr-FR",{maximumFractionDigits:d==null?2:d})}
+function eur(n){return Number(n).toLocaleString("fr-FR",{style:"currency",currency:"EUR"})}
+function fdate(d){var p=d.split("-");return p[2]+"/"+p[1]+"/"+p[0]}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+
+function stock(){
+  var r={rond:0,fendu:0};
+  S.wood.forEach(function(w){
+    if(w.type==="in") r[w.state]+=w.st;
+    else if(w.type==="out") r[w.state]-=w.st;
+    else if(w.type==="split"){r.rond-=w.st;r.fendu+=w.st}
+  });
+  return r;
+}
+var LBL={in:"Réception",out:"Sortie",split:"Cassé"};
+function renderWood(){
+  var s=stock(), tot=s.rond+s.fendu;
+  var h='<div class="grid">'+
+  '<div class="card"><div class="sub">Pas cassé</div><div class="big">'+nf(s.rond)+'</div><div class="sub">stères · '+nf(s.rond/CORDE)+' corde</div></div>'+
+  '<div class="card"><div class="sub">Cassé</div><div class="big">'+nf(s.fendu)+'</div><div class="sub">stères · '+nf(s.fendu/CORDE)+' corde</div></div>'+
+  '<div class="card wide"><div class="sub">Stock total</div><div class="big">'+nf(tot)+' stères</div><div class="sub">'+nf(tot/CORDE)+' corde (1 corde = 3,62 stères)</div></div></div>';
+  h+='<div class="card"><form id="wf">'+
+  '<label>Action<select name="type"><option value="in">Réception de bois</option><option value="split">Casser du bois</option><option value="out">Sortie (brûlé ou vendu)</option></select></label>'+
+  '<label id="stl">État du bois<select name="state"><option value="rond">Pas cassé</option><option value="fendu">Cassé</option></select></label>'+
+  '<div class="row"><label>Quantité<input name="qty" type="number" inputmode="decimal" step="any" min="0" required></label>'+
+  '<label>Unité<select name="unit"><option value="st">Stères</option><option value="co">Cordes</option></select></label></div>'+
+  '<div class="row"><label>Essence<input name="essence" placeholder="Chêne, hêtre…"></label>'+
+  '<label>Date<input name="date" type="date" value="'+today()+'"></label></div>'+
+  '<label>Note<input name="note" placeholder="Facultatif"></label>'+
+  '<div class="msg" id="wm"></div><button class="primary">Ajouter</button></form></div>';
+  h+='<h2>Historique</h2><div class="card">';
+  var list=S.wood.slice().sort(function(a,b){return b.date.localeCompare(a.date)||b.id.localeCompare(a.id)});
+  if(!list.length) h+='<div class="empty">Aucun mouvement. Ajoutez votre première réception de bois.</div>';
+  list.forEach(function(w){
+    var st=w.type==="split"?"rondins → cassé":(w.state==="rond"?"pas cassé":"cassé");
+    h+='<div class="item"><div><b>'+LBL[w.type]+' · '+nf(w.st)+' stères</b><span class="sub">'+fdate(w.date)+' · '+st+(w.essence?' · '+esc(w.essence):'')+(w.note?' · '+esc(w.note):'')+'</span></div><button class="del" data-w="'+w.id+'" aria-label="Supprimer">×</button></div>';
+  });
+  h+='</div>';
+  var el=document.getElementById("bois"); el.innerHTML=h;
+  var f=document.getElementById("wf");
+  f.type.onchange=function(){document.getElementById("stl").style.display=f.type.value==="split"?"none":""};
+  f.onsubmit=function(e){
+    e.preventDefault();
+    var q=parseFloat(String(f.qty.value).replace(",","."));
+    if(!(q>0)){document.getElementById("wm").textContent="Entrez une quantité supérieure à 0.";return}
+    var st=f.unit.value==="co"?q*CORDE:q, type=f.type.value, state=type==="split"?"rond":f.state.value, cur=stock();
+    if(type!=="in" && st>cur[state]+0.0001){document.getElementById("wm").textContent="Stock insuffisant : il reste "+nf(cur[state])+" stères "+(state==="rond"?"pas cassés":"cassés")+".";return}
+    S.wood.push({id:uid(),type:type,state:state,st:st,essence:f.essence.value.trim(),date:f.date.value||today(),note:f.note.value.trim()});
+    save();renderWood();
+  };
+  el.querySelectorAll("[data-w]").forEach(function(b){b.onclick=function(){
+    var id=b.getAttribute("data-w"), keep=S.wood.filter(function(w){return w.id!==id}), old=S.wood;
+    S.wood=keep; var s2=stock();
+    if(s2.rond<-0.0001||s2.fendu<-0.0001){S.wood=old;document.getElementById("wm").textContent="Suppression impossible : elle rendrait le stock négatif.";return}
+    save();renderWood();
+  }});
+}
+
+var CATS=["Courses","Logement","Transport","Outils et matériel","Carburant","Loisirs","Santé","Autre"];
+var CATSIN=["Salaire","Vente de bois","Autre"];
+function renderBudget(){
+  var rows=S.money.filter(function(m){return m.date.slice(0,7)===month});
+  var inc=0,exp=0; rows.forEach(function(m){if(m.kind==="in")inc+=m.amt;else exp+=m.amt});
+  var bal=inc-exp, p=month.split("-"), names=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+  var h='<div class="month"><button id="pm" aria-label="Mois précédent">‹</button><b>'+names[+p[1]-1]+' '+p[0]+'</b><button id="nm" aria-label="Mois suivant">›</button></div>'+
+  '<div class="grid"><div class="card wide"><div class="sub">Solde du mois</div><div class="big '+(bal<0?'neg':'pos')+'">'+eur(bal)+'</div></div>'+
+  '<div class="card"><div class="sub">Rentrées</div><b class="pos">'+eur(inc)+'</b></div><div class="card"><div class="sub">Dépenses</div><b class="neg">'+eur(exp)+'</b></div></div>'+
+  '<div class="card"><form id="mf"><div class="row"><label>Type<select name="kind"><option value="out">Dépense</option><option value="in">Rentrée d’argent</option></select></label>'+
+  '<label>Montant (€)<input name="amt" type="number" inputmode="decimal" step="0.01" min="0" required></label></div>'+
+  '<div class="row"><label>Catégorie<select name="cat"></select></label><label>Date<input name="date" type="date" value="'+today()+'"></label></div>'+
+  '<label>Note<input name="note" placeholder="Facultatif"></label><div class="msg" id="mm"></div><button class="primary">Ajouter</button></form></div>';
+  h+='<h2>Opérations du mois</h2><div class="card">';
+  if(!rows.length) h+='<div class="empty">Aucune opération ce mois-ci.</div>';
+  rows.sort(function(a,b){return b.date.localeCompare(a.date)||b.id.localeCompare(a.id)}).forEach(function(m){
+    h+='<div class="item"><div><b>'+esc(m.cat)+'</b><span class="sub">'+fdate(m.date)+(m.note?' · '+esc(m.note):'')+'</span></div><div><b class="'+(m.kind==="in"?'pos':'neg')+'">'+(m.kind==="in"?'+':'−')+eur(m.amt)+'</b></div><button class="del" data-m="'+m.id+'" aria-label="Supprimer">×</button></div>';
+  });
+  h+='</div>';
+  var el=document.getElementById("budget"); el.innerHTML=h;
+  var f=document.getElementById("mf");
+  function fill(){f.cat.innerHTML=(f.kind.value==="in"?CATSIN:CATS).map(function(c){return '<option>'+c+'</option>'}).join("")}
+  fill(); f.kind.onchange=fill;
+  f.onsubmit=function(e){
+    e.preventDefault();
+    var a=parseFloat(String(f.amt.value).replace(",","."));
+    if(!(a>0)){document.getElementById("mm").textContent="Entrez un montant supérieur à 0.";return}
+    var d=f.date.value||today();
+    S.money.push({id:uid(),kind:f.kind.value,amt:a,cat:f.cat.value,date:d,note:f.note.value.trim()});
+    month=d.slice(0,7);save();renderBudget();
+  };
+  function shift(n){var d=new Date(p[0],+p[1]-1+n,1);month=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");renderBudget()}
+  document.getElementById("pm").onclick=function(){shift(-1)};
+  document.getElementById("nm").onclick=function(){shift(1)};
+  el.querySelectorAll("[data-m]").forEach(function(b){b.onclick=function(){
+    var id=b.getAttribute("data-m"); S.money=S.money.filter(function(m){return m.id!==id}); save(); renderBudget();
+  }});
+}
+
+function show(t){
+  tab=t;
+  document.getElementById("bois").hidden=t!=="bois";
+  document.getElementById("budget").hidden=t!=="budget";
+  document.getElementById("t-bois").setAttribute("aria-selected",t==="bois");
+  document.getElementById("t-budget").setAttribute("aria-selected",t==="budget");
+  if(t==="bois")renderWood();else renderBudget();
+}
+document.getElementById("t-bois").onclick=function(){show("bois")};
+document.getElementById("t-budget").onclick=function(){show("budget")};
+show("bois");
+if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
+</script>
+</body>
+</html>
